@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -15,6 +14,9 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -24,7 +26,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import com.scorigami.app.ui.theme.CardBackground
 import com.scorigami.app.ui.theme.ContentLightGrey
+import com.scorigami.app.ui.theme.HoleJumpSelectedColor
+import com.scorigami.app.ui.theme.scaledSp
 import com.scorigami.app.ui.theme.ContentWhite
 import com.scorigami.app.ui.theme.ScreenBackground
 import com.scorigami.app.ui.theme.DisabledButtonGradientEnd
@@ -36,11 +41,12 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.scorigami.app.viewmodel.CourseViewModel
 import com.scorigami.app.viewmodel.RoundViewModel
+import com.scorigami.shared.db.entity.HoleEntity
 import com.scorigami.shared.db.entity.PlayerEntity
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RoundSetupScreen(
     onBack: () -> Unit,
@@ -55,6 +61,8 @@ fun RoundSetupScreen(
     var playerNameInput by remember { mutableStateOf("") }
     val players = remember { mutableStateListOf<String>() }
     var showCoursePicker by remember { mutableStateOf(false) }
+    var showGolferPicker by remember { mutableStateOf(false) }
+    var showStartHolePicker by remember { mutableStateOf(false) }
     var isShuffling by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
@@ -85,6 +93,9 @@ fun RoundSetupScreen(
                 TextButton(
                     onClick = {
                         roundViewModel.archivePlayer(player.id)
+                        // Also drop them from this round — startRound would otherwise
+                        // silently unarchive them again
+                        players.remove(player.name)
                         playerToDelete = null
                     }
                 ) {
@@ -136,14 +147,8 @@ fun RoundSetupScreen(
                     Brush.horizontalGradient(listOf(DisabledButtonGradientStart, DisabledButtonGradientEnd))
                 }
                 Button(
-                    onClick = {
-                        selectedCourseId?.let { courseId ->
-                            if (players.isNotEmpty()) {
-                                roundViewModel.startRound(courseId, players.toList())
-                                onRoundStarted()
-                            }
-                        }
-                    },
+                    // Ask which hole the group tees off on before creating the round
+                    onClick = { showStartHolePicker = true },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(56.dp)
@@ -166,8 +171,6 @@ fun RoundSetupScreen(
             }
         }
     ) { padding ->
-        val suggestions = allPlayers.filter { !players.contains(it.name) }
-
         LazyColumn(
             modifier = Modifier.padding(padding).padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -262,51 +265,40 @@ fun RoundSetupScreen(
                 }
             }
 
-            // Previous golfers — bottom portion of the screen, below the players box
-            if (suggestions.isNotEmpty()) {
+            // Previous golfers — a single picker bubble (styled like the Course dropdown) that
+            // opens a searchable checklist sheet; keeps the screen compact however many
+            // golfers have accumulated
+            if (allPlayers.isNotEmpty()) {
                 item {
-                    SectionCard(label = "Previous Golfers") {
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            suggestions.forEach { player ->
-                                Surface(
-                                    shape = CircleShape,
-                                    color = MaterialTheme.colorScheme.surfaceVariant,
-                                    modifier = Modifier.padding(vertical = 4.dp)
-                                ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        // Name area — tap to add
-                                        Text(
-                                            text = player.name,
-                                            color = ContentWhite,
-                                            style = MaterialTheme.typography.bodyLarge,
-                                            modifier = Modifier
-                                                .clickable { players.add(player.name) }
-                                                .padding(start = 18.dp, end = 10.dp, top = 12.dp, bottom = 12.dp)
-                                        )
-                                        // Remove target
-                                        Box(
-                                            modifier = Modifier
-                                                .size(width = 40.dp, height = 48.dp)
-                                                .clickable(
-                                                    onClick = { playerToDelete = player },
-                                                    onClickLabel = "Remove ${player.name}"
-                                                ),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.Close,
-                                                contentDescription = null,
-                                                tint = Color.Red,
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
+                    SectionTitle("Previous Golfers")
+                    val pickedFromHistory = allPlayers.count { players.contains(it.name) }
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        OutlinedTextField(
+                            value = if (pickedFromHistory > 0) {
+                                "$pickedFromHistory of ${allPlayers.size} selected"
+                            } else {
+                                "Choose golfers (${allPlayers.size})"
+                            },
+                            onValueChange = {},
+                            readOnly = true,
+                            leadingIcon = {
+                                Icon(Icons.Default.Groups, contentDescription = null, tint = ContentWhite)
+                            },
+                            trailingIcon = {
+                                Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = ContentWhite)
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            colors = sectionFieldColors(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(SectionCardColor, RoundedCornerShape(12.dp))
+                        )
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable(onClickLabel = "Choose previous golfers") { showGolferPicker = true }
+                        )
                     }
                 }
             }
@@ -344,6 +336,32 @@ fun RoundSetupScreen(
 
             item { Spacer(Modifier.height(16.dp)) }
         }
+    }
+
+    val pickerCourse = selectedCourse
+    if (showStartHolePicker && pickerCourse != null) {
+        StartHoleSheet(
+            holes = pickerCourse.holes.sortedBy { it.number },
+            onHoleSelected = { hole ->
+                showStartHolePicker = false
+                if (players.isNotEmpty()) {
+                    roundViewModel.startRound(pickerCourse.course.id, players.toList(), hole)
+                    onRoundStarted()
+                }
+            },
+            onDismiss = { showStartHolePicker = false }
+        )
+    }
+
+    if (showGolferPicker) {
+        GolferPickerSheet(
+            allPlayers = allPlayers,
+            selectedNames = players,
+            onToggle = { name -> if (players.contains(name)) players.remove(name) else players.add(name) },
+            onAddNew = { name -> if (!players.contains(name)) players.add(name) },
+            onArchive = { playerToDelete = it },
+            onDismiss = { showGolferPicker = false }
+        )
     }
 
     // Course picker — default container (surfaceContainerLow grey), matching the app's
@@ -388,6 +406,232 @@ fun RoundSetupScreen(
                         )
                     )
                     HorizontalDivider()
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Searchable checklist of previous golfers. Tapping a row toggles that golfer in/out of the
+ * round (changes apply live — "Done" just closes); the red × asks to archive. When the
+ * search text matches nobody exactly, a row offers to add it as a new golfer.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun GolferPickerSheet(
+    allPlayers: List<PlayerEntity>,
+    selectedNames: List<String>,
+    onToggle: (String) -> Unit,
+    onAddNew: (String) -> Unit,
+    onArchive: (PlayerEntity) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var query by remember { mutableStateOf("") }
+    val trimmed = query.trim()
+    val filtered = remember(allPlayers, trimmed) {
+        if (trimmed.isEmpty()) allPlayers
+        else allPlayers.filter { it.name.contains(trimmed, ignoreCase = true) }
+    }
+    val exactMatch = allPlayers.any { it.name.equals(trimmed, ignoreCase = true) } ||
+        selectedNames.any { it.equals(trimmed, ignoreCase = true) }
+    val selectedCount = allPlayers.count { selectedNames.contains(it.name) }
+
+    // ScreenBackground container so the SectionCardColor row bubbles stay visible
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = ScreenBackground
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .imePadding()
+                .padding(horizontal = 16.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        "Choose Golfers",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = ContentWhite
+                    )
+                    Text(
+                        "$selectedCount selected",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = ContentLightGrey
+                    )
+                }
+                TextButton(onClick = onDismiss) { Text("Done", color = ContentWhite) }
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                placeholder = { Text("Search golfers", color = ContentLightGrey) },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = ContentLightGrey) },
+                trailingIcon = {
+                    if (query.isNotEmpty()) {
+                        IconButton(onClick = { query = "" }) {
+                            Icon(Icons.Default.Close, contentDescription = "Clear search", tint = ContentWhite)
+                        }
+                    }
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(12.dp),
+                colors = sectionFieldColors(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(SectionCardColor, RoundedCornerShape(12.dp))
+            )
+
+            Spacer(Modifier.height(12.dp))
+
+            LazyColumn(
+                modifier = Modifier.weight(1f, fill = false),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(bottom = 24.dp)
+            ) {
+                if (trimmed.isNotEmpty() && !exactMatch) {
+                    item(key = "add_new") {
+                        ListItem(
+                            headlineContent = { Text("Add \"$trimmed\" as a new golfer") },
+                            leadingContent = { Icon(Icons.Default.PersonAdd, contentDescription = null) },
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable {
+                                    onAddNew(trimmed)
+                                    query = ""
+                                },
+                            colors = ListItemDefaults.colors(
+                                containerColor = SectionCardColor,
+                                headlineColor = ContentWhite,
+                                leadingIconColor = ContentWhite
+                            )
+                        )
+                    }
+                }
+                if (filtered.isEmpty() && trimmed.isNotEmpty() && exactMatch) {
+                    item(key = "empty") {
+                        Text(
+                            "\"$trimmed\" is already in this round",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = ContentLightGrey,
+                            modifier = Modifier.padding(4.dp)
+                        )
+                    }
+                }
+                items(filtered, key = { it.id }) { player ->
+                    val checked = selectedNames.contains(player.name)
+                    ListItem(
+                        headlineContent = { Text(player.name, fontWeight = FontWeight.SemiBold) },
+                        leadingContent = {
+                            // Row click handles the toggle; the checkbox is display-only
+                            Checkbox(checked = checked, onCheckedChange = null)
+                        },
+                        trailingContent = {
+                            IconButton(onClick = { onArchive(player) }) {
+                                Icon(
+                                    Icons.Default.Close,
+                                    contentDescription = "Remove ${player.name} from history",
+                                    tint = Color.Red,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        },
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable(
+                                onClickLabel = if (checked) "Remove ${player.name} from round"
+                                               else "Add ${player.name} to round"
+                            ) { onToggle(player.name) },
+                        colors = ListItemDefaults.colors(
+                            containerColor = SectionCardColor,
+                            headlineColor = ContentWhite
+                        )
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * "Which hole are you starting on?" — shown when Start Round is tapped. Same 3-column grid
+ * language as the scorecard's hole-jump sheet; hole 1 is highlighted as the usual choice.
+ * Tapping a hole starts the round there; dismissing the sheet cancels the start.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun StartHoleSheet(
+    holes: List<HoleEntity>,
+    onHoleSelected: (Int) -> Unit,
+    onDismiss: () -> Unit
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = ScreenBackground
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 32.dp)
+        ) {
+            Text(
+                "Starting Hole",
+                style = MaterialTheme.typography.titleLarge,
+                color = ContentWhite
+            )
+            Text(
+                "Which hole is your group teeing off on?",
+                style = MaterialTheme.typography.bodyMedium,
+                color = ContentLightGrey,
+                modifier = Modifier.padding(top = 2.dp, bottom = 16.dp)
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                holes.chunked(3).forEach { rowHoles ->
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        rowHoles.forEach { h ->
+                            val isDefault = h.number == 1
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(60.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(if (isDefault) HoleJumpSelectedColor else CardBackground)
+                                    .clickable(onClickLabel = "Start on hole ${h.number}") {
+                                        onHoleSelected(h.number)
+                                    },
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Text(
+                                    text = "${h.number}",
+                                    fontWeight = if (isDefault) FontWeight.ExtraBold else FontWeight.Normal,
+                                    color = ContentWhite,
+                                    fontSize = 20.scaledSp
+                                )
+                                Text(
+                                    text = "Par ${h.par}",
+                                    color = ContentLightGrey,
+                                    fontSize = 12.scaledSp
+                                )
+                            }
+                        }
+                        // Keep cells equal width on a short final row
+                        repeat(3 - rowHoles.size) { Spacer(Modifier.weight(1f)) }
+                    }
                 }
             }
         }

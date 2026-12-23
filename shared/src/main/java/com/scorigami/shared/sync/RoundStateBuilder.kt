@@ -16,6 +16,7 @@ object RoundStateBuilder {
         roundId: Long,
         courseName: String,
         currentHole: Int,
+        startHole: Int = 1,
         holes: List<HoleEntity>,
         players: List<PlayerEntity>,
         scores: Map<Pair<Long, Int>, Int>,
@@ -28,6 +29,7 @@ object RoundStateBuilder {
         currentHole = currentHole,
         totalHoles = holes.size,
         holePars = holes.associate { it.number to it.par },
+        startHole = startHole,
         players = players.map { player ->
             val playerHoleScores = scores.entries
                 .filter { it.key.first == player.id }

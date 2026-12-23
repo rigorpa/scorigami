@@ -111,6 +111,7 @@ class PhoneWearableListenerService : WearableListenerService() {
             roundId = roundId,
             courseName = courseWithHoles.course.name,
             currentHole = currentHole,
+            startHole = round.startHole,
             holes = courseWithHoles.holes,
             players = players,
             scores = scoreMap,

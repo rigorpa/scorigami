@@ -25,7 +25,7 @@ import com.scorigami.shared.db.entity.*
         C1xEntity::class,
         C2Entity::class
     ],
-    version = 8,
+    version = 9,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -109,6 +109,13 @@ abstract class AppDatabase : RoomDatabase() {
                 database.execSQL(
                     "CREATE INDEX IF NOT EXISTS `index_c2_counts_roundId` ON `c2_counts` (`roundId`)"
                 )
+            }
+        }
+
+        // Start hole chosen at Round Setup; existing rounds all started on hole 1
+        val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL("ALTER TABLE rounds ADD COLUMN startHole INTEGER NOT NULL DEFAULT 1")
             }
         }
     }

@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color
 import com.scorigami.app.ui.theme.C1xActiveColor
@@ -60,102 +61,105 @@ internal fun PlayerScoreCard(
     }
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
         colors = CardDefaults.cardColors(containerColor = DefaultCardBackground)
     ) {
-        // name and round score
-        Row(
+        // Two-row layout: the name gets (nearly) the full card width on its own row so players
+        // sharing the same first few letters stay distinguishable; controls sit on row two.
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 16.dp,
-                         end = 4.dp,
-                         top = 8.dp,
-                         bottom = 8.dp
-                         ),
-            verticalAlignment = Alignment.CenterVertically
+                .padding(start = 16.dp, end = 4.dp, top = 10.dp, bottom = 8.dp)
         ) {
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(end = 12.dp)
+            // Row 1: player name on its own full-width row (ellipsis only as a last resort)
+            Text(
+                text = player.name,
+                fontSize = 24.scaledSp,
+                fontWeight = FontWeight.Bold,
+                color = ContentWhite,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(end = 12.dp)
+            )
+
+            // Row 2: round vs-par below the name, stat counters centered in the space
+            // between it and the − score + controls on the right.
+            // OB / C1x cycle - → 1 → 2 → 3+; C2 is an on/off toggle.
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = player.name,
-                    fontSize = 24.scaledSp,
-                    fontWeight = FontWeight.Bold,
-                    color = ContentWhite,
-                    maxLines = 1
-                )
                 Text(
                     text = if (scoresVisible) formatVsPar(totalVsPar) else "•••",
                     style = MaterialTheme.typography.titleSmall,
                     color = ContentWhite,
                     fontWeight = FontWeight.Light
                 )
-            }
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                // Per-hole stat counters — cycle - → 1 → 2 → 3+ → back to -; long-press steps one back
-                StatCycleButton(
-                    label = "OB",
-                    count = obThisHole,
-                    playerName = player.name,
-                    activeColor = StatActiveColor,
-                    onCountChange = onObChange
-                )
-                StatCycleButton(
-                    label = "C1x",
-                    count = c1xThisHole,
-                    playerName = player.name,
-                    activeColor = C1xActiveColor,
-                    onCountChange = onC1xChange
-                )
-                // C2 — made circle-2 putt: simple on/off toggle, green once marked
-                StatToggleButton(
-                    label = "C2",
-                    checked = c2ThisHole > 0,
-                    playerName = player.name,
-                    activeColor = C2ActiveColor,
-                    onToggle = { onC2Change(if (c2ThisHole > 0) 0 else 1) }
-                )
-
-                // Gap pulls the stat counters toward the card's center, away from the − control
-                Spacer(Modifier.width(16.dp))
-
-                // − score + controls — filled dark-grey circles matching the wear app
-                FilledIconButton(
-                    onClick = {
-                        val next = if (throwsThisHole == 0) maxOf(1, holePar - 1) else throwsThisHole - 1
-                        onScoreChange(next)
-                    },
-                    modifier = Modifier.size(48.dp),
-                    colors = IconButtonDefaults.filledIconButtonColors(
-                        containerColor = ScoreButtonBackground,
-                        contentColor = ContentWhite
-                    )
+                Row(
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("−", fontSize = 24.scaledSp, color = ContentWhite)
+                    StatCycleButton(
+                        label = "OB",
+                        count = obThisHole,
+                        playerName = player.name,
+                        activeColor = StatActiveColor,
+                        onCountChange = onObChange
+                    )
+                    StatCycleButton(
+                        label = "C1x",
+                        count = c1xThisHole,
+                        playerName = player.name,
+                        activeColor = C1xActiveColor,
+                        onCountChange = onC1xChange
+                    )
+                    // C2 — made circle-2 putt: simple on/off toggle, green once marked
+                    StatToggleButton(
+                        label = "C2",
+                        checked = c2ThisHole > 0,
+                        playerName = player.name,
+                        activeColor = C2ActiveColor,
+                        onToggle = { onC2Change(if (c2ThisHole > 0) 0 else 1) }
+                    )
                 }
-                Text(
-                    text = if (throwsThisHole == 0) "—" else "$throwsThisHole",
-                    fontSize = 26.scaledSp,
-                    //fontWeight = FontWeight.Bold,
-                    color = scoreColor,
-                    modifier = Modifier.widthIn(min = 40.dp),
-                    textAlign = TextAlign.Center
-                )
-                FilledIconButton(
-                    onClick = {
-                        val next = if (throwsThisHole == 0) holePar else throwsThisHole + 1
-                        onScoreChange(next)
-                    },
-                    modifier = Modifier.size(48.dp),
-                    colors = IconButtonDefaults.filledIconButtonColors(
-                        containerColor = ScoreButtonBackground,
-                        contentColor = ContentWhite
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    // − score + controls — filled dark-grey circles matching the wear app
+                    FilledIconButton(
+                        onClick = {
+                            val next = if (throwsThisHole == 0) maxOf(1, holePar - 1) else throwsThisHole - 1
+                            onScoreChange(next)
+                        },
+                        modifier = Modifier.size(42.dp),
+                        colors = IconButtonDefaults.filledIconButtonColors(
+                            containerColor = ScoreButtonBackground,
+                            contentColor = ContentWhite
+                        )
+                    ) {
+                        Text("−", fontSize = 24.scaledSp, color = ContentWhite)
+                    }
+                    Text(
+                        text = if (throwsThisHole == 0) "—" else "$throwsThisHole",
+                        fontSize = 26.scaledSp,
+                        //fontWeight = FontWeight.Bold,
+                        color = scoreColor,
+                        modifier = Modifier.widthIn(min = 36.dp),
+                        textAlign = TextAlign.Center
                     )
-                ) {
-                    Text("+", fontSize = 24.scaledSp, color = ContentWhite)
+                    FilledIconButton(
+                        onClick = {
+                            val next = if (throwsThisHole == 0) holePar else throwsThisHole + 1
+                            onScoreChange(next)
+                        },
+                        modifier = Modifier.size(42.dp),
+                        colors = IconButtonDefaults.filledIconButtonColors(
+                            containerColor = ScoreButtonBackground,
+                            contentColor = ContentWhite
+                        )
+                    ) {
+                        Text("+", fontSize = 24.scaledSp, color = ContentWhite)
+                    }
                 }
             }
         }
@@ -184,8 +188,8 @@ private fun StatCycleButton(
                 onClickLabel = "Add $label for $playerName",
                 onLongClickLabel = "Remove $label for $playerName"
             )
-            .padding(horizontal = 8.dp, vertical = 10.dp)
-            .widthIn(min = 44.dp),
+            .padding(horizontal = 6.dp, vertical = 8.dp)
+            .widthIn(min = 40.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
@@ -220,8 +224,8 @@ private fun StatToggleButton(
                 onClickLabel = if (checked) "Clear $label for $playerName" else "Mark $label for $playerName",
                 onClick = onToggle
             )
-            .padding(horizontal = 8.dp, vertical = 10.dp)
-            .widthIn(min = 44.dp),
+            .padding(horizontal = 6.dp, vertical = 8.dp)
+            .widthIn(min = 40.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(

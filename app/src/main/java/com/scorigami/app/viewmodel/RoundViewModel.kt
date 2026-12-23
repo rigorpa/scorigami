@@ -31,6 +31,7 @@ data class RoundUiState(
     val c1xCounts: Map<Pair<Long, Int>, Int> = emptyMap(),
     val c2Counts: Map<Pair<Long, Int>, Int> = emptyMap(),
     val currentHole: Int = 1,
+    val startHole: Int = 1,
     val isActive: Boolean = false
 )
 
@@ -103,12 +104,23 @@ class RoundViewModel @Inject constructor(
                     }
                     val scoreMap = data.scores.associate { Pair(it.playerId, it.holeNumber) to it.throws }
                     _uiState.update { current ->
+                        // A round seen for the first time opens on its start hole (1 unless a
+                        // different tee-off hole was chosen at Round Setup); afterwards the
+                        // user's own navigation is kept
+                        val holeCount = data.courseWithHoles.holes.size.coerceAtLeast(1)
+                        val hole = if (current.roundId != data.round.id) {
+                            data.round.startHole.coerceIn(1, holeCount)
+                        } else {
+                            current.currentHole
+                        }
                         current.copy(
                             roundId = data.round.id,
                             courseName = data.courseWithHoles.course.name,
                             holes = data.courseWithHoles.holes.sortedBy { it.number },
                             basePlayers = data.players,
-                            players = sortPlayersForHole(data.players, scoreMap, current.currentHole),
+                            players = sortPlayersForHole(data.players, scoreMap, hole),
+                            currentHole = hole,
+                            startHole = data.round.startHole,
                             scores = scoreMap,
                             obCounts = data.obCounts.associate { Pair(it.playerId, it.holeNumber) to it.count },
                             c1xCounts = data.c1xCounts.associate { Pair(it.playerId, it.holeNumber) to it.count },
@@ -121,7 +133,7 @@ class RoundViewModel @Inject constructor(
         }
     }
 
-    fun startRound(courseId: Long, playerNames: List<String>) {
+    fun startRound(courseId: Long, playerNames: List<String>, startHole: Int = 1) {
         viewModelScope.launch(Dispatchers.IO) {
             val players = playerNames.map { name ->
                 val existing = playerDao.getPlayerByName(name.trim())
@@ -135,7 +147,7 @@ class RoundViewModel @Inject constructor(
                     PlayerEntity(id = id, name = name.trim())
                 }
             }
-            val roundId = roundDao.insertRound(RoundEntity(courseId = courseId))
+            val roundId = roundDao.insertRound(RoundEntity(courseId = courseId, startHole = startHole))
             roundDao.insertRoundPlayers(
                 players.mapIndexed { i, p -> RoundPlayerEntity(roundId = roundId, playerId = p.id, order = i) }
             )
@@ -294,6 +306,7 @@ class RoundViewModel @Inject constructor(
             roundId = state.roundId,
             courseName = state.courseName,
             currentHole = state.currentHole,
+            startHole = state.startHole,
             holes = state.holes,
             players = state.basePlayers,
             scores = state.scores,

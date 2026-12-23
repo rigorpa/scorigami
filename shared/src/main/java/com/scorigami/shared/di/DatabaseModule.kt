@@ -45,7 +45,8 @@ object DatabaseModule {
                 AppDatabase.MIGRATION_4_5,
                 AppDatabase.MIGRATION_5_6,
                 AppDatabase.MIGRATION_6_7,
-                AppDatabase.MIGRATION_7_8
+                AppDatabase.MIGRATION_7_8,
+                AppDatabase.MIGRATION_8_9
             )
             .addCallback(object : RoomDatabase.Callback() {
                 // Seed the pre-loaded courses exactly once, when the DB file is first created.
