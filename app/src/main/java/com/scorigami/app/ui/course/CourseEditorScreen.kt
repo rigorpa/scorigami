@@ -41,6 +41,7 @@ fun CourseEditorScreen(
     var initialized by remember { mutableStateOf(false) }
 
     var courseName by remember { mutableStateOf("") }
+    var teeName by remember { mutableStateOf("") }
     var parValues by remember { mutableStateOf(List(18) { 3 }) }
     var notesValues by remember { mutableStateOf(List(18) { "" }) }
     var distanceValues by remember { mutableStateOf(List(18) { "" }) }
@@ -54,6 +55,7 @@ fun CourseEditorScreen(
             // Editing — populate from the loaded course. Wait (don't initialize)
             // while existing is still null, which means the DB load hasn't finished.
             courseName = existing!!.course.name
+            teeName = existing!!.course.teeName ?: ""
             val sorted = existing!!.holes.sortedBy { it.number }
             parValues = sorted.map { it.par }
             notesValues = sorted.map { it.notes ?: "" }
@@ -96,6 +98,23 @@ fun CourseEditorScreen(
                     value = courseName,
                     onValueChange = { courseName = it },
                     placeholder = { Text("Course name", color = ContentLightGrey) },
+                    shape = RoundedCornerShape(12.dp),
+                    colors = sectionFieldColors(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(SectionCardColor, RoundedCornerShape(12.dp)),
+                    singleLine = true
+                )
+            }
+            item {
+                // Tee set: a course with several layouts is one course entry per tee sharing
+                // the same Course Name (e.g. "Los Colomos" White + Red). Round Setup then asks
+                // which tees to play. Leave blank for a single-layout course.
+                SectionTitle("Tee Set (optional)")
+                OutlinedTextField(
+                    value = teeName,
+                    onValueChange = { teeName = it },
+                    placeholder = { Text("e.g. White or Red — blank if only one layout", color = ContentLightGrey) },
                     shape = RoundedCornerShape(12.dp),
                     colors = sectionFieldColors(),
                     modifier = Modifier
@@ -157,6 +176,7 @@ fun CourseEditorScreen(
                         if (courseName.isNotBlank()) {
                             viewModel.saveCourse(
                                 courseName,
+                                teeName,
                                 parValues,
                                 notesValues,
                                 distanceValues.map { it.toIntOrNull() }

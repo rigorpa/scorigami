@@ -115,7 +115,7 @@ class RoundViewModel @Inject constructor(
                         }
                         current.copy(
                             roundId = data.round.id,
-                            courseName = data.courseWithHoles.course.name,
+                            courseName = data.courseWithHoles.course.displayName,
                             holes = data.courseWithHoles.holes.sortedBy { it.number },
                             basePlayers = data.players,
                             players = sortPlayersForHole(data.players, scoreMap, hole),

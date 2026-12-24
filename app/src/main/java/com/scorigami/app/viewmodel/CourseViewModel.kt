@@ -1,5 +1,6 @@
 package com.scorigami.app.viewmodel
 
+import com.scorigami.shared.db.entity.displayName
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -37,15 +38,19 @@ class CourseViewModel @Inject constructor(
 
     fun saveCourse(
         name: String,
+        teeName: String?,
         parValues: List<Int>,
         notesValues: List<String> = emptyList(),
         distanceValues: List<Int?> = emptyList()
     ) {
         viewModelScope.launch(Dispatchers.IO) {
+            val tee = teeName?.trim()?.ifEmpty { null }
             val courseId = if (editingCourseId == -1L) {
-                courseDao.insertCourse(CourseEntity(name = name.trim(), holeCount = parValues.size))
+                courseDao.insertCourse(CourseEntity(name = name.trim(), holeCount = parValues.size, teeName = tee))
             } else {
-                courseDao.insertCourse(CourseEntity(id = editingCourseId, name = name.trim(), holeCount = parValues.size))
+                courseDao.insertCourse(
+                    CourseEntity(id = editingCourseId, name = name.trim(), holeCount = parValues.size, teeName = tee)
+                )
             }
             courseDao.insertHoles(parValues.mapIndexed { i, par ->
                 HoleEntity(
@@ -65,11 +70,14 @@ class CourseViewModel @Inject constructor(
 
     fun importCourse(sgCourse: SgCourse) {
         viewModelScope.launch(Dispatchers.IO) {
-            val existingNames = courseDao.getAllCourseNames().toSet()
-            val finalName = deduplicateName(sgCourse.name, existingNames)
+            // De-duplicate on name + tee set: a second "Los Colomos · Red" becomes
+            // "Los Colomos (2) · Red", while a Red file next to an existing White imports as-is
+            val tee = sgCourse.teeName?.trim()?.ifEmpty { null }
+            val existing = courseDao.getAllCoursesSnapshot().map { it.displayName }.toSet()
+            val finalName = deduplicateName(sgCourse.name, tee, existing)
 
             val courseId = courseDao.insertCourse(
-                CourseEntity(name = finalName, holeCount = sgCourse.holes.size)
+                CourseEntity(name = finalName, holeCount = sgCourse.holes.size, teeName = tee)
             )
             courseDao.insertHoles(sgCourse.holes.map { hole ->
                 HoleEntity(
@@ -81,14 +89,17 @@ class CourseViewModel @Inject constructor(
                 )
             })
 
-            _importedCourse.tryEmit(Pair(finalName, sgCourse.holes.size))
+            _importedCourse.tryEmit(
+                Pair(CourseEntity(name = finalName, holeCount = 0, teeName = tee).displayName, sgCourse.holes.size)
+            )
         }
     }
 
-    private fun deduplicateName(name: String, existingNames: Set<String>): String {
-        if (name !in existingNames) return name
+    private fun deduplicateName(name: String, teeName: String?, existingDisplayNames: Set<String>): String {
+        fun display(n: String) = CourseEntity(name = n, holeCount = 0, teeName = teeName).displayName
+        if (display(name) !in existingDisplayNames) return name
         var suffix = 2
-        while ("$name ($suffix)" in existingNames) suffix++
+        while (display("$name ($suffix)") in existingDisplayNames) suffix++
         return "$name ($suffix)"
     }
 }

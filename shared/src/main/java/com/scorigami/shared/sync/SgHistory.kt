@@ -19,7 +19,9 @@ data class SgRound(
     val startedAt: Long,
     val completedAt: Long,
     val holes: List<SgHole>,
-    val players: List<SgRoundPlayer>
+    val players: List<SgRoundPlayer>,
+    /** Tee set the round was played from; null for single-layout courses / older files. */
+    val teeName: String? = null
 )
 
 @Serializable

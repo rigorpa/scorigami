@@ -1,5 +1,6 @@
 package com.scorigami.app.ui.course
 
+import com.scorigami.shared.db.entity.displayName
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.background
@@ -133,7 +134,7 @@ fun CourseListScreen(
                     val course = courseWithHoles.course
                     val par = courseWithHoles.holes.sumOf { it.par }
                     ListItem(
-                        headlineContent = { Text(course.name, fontWeight = FontWeight.Bold) },
+                        headlineContent = { Text(course.displayName, fontWeight = FontWeight.Bold) },
                         supportingContent = { Text("${course.holeCount} holes · Par $par") },
                         trailingContent = {
                             IconButton(onClick = { courseToDelete = course }) {
@@ -158,7 +159,7 @@ fun CourseListScreen(
     courseToDelete?.let { course ->
         AlertDialog(
             onDismissRequest = { courseToDelete = null },
-            title = { Text("Delete ${course.name}?") },
+            title = { Text("Delete ${course.displayName}?") },
             text = { Text("This will permanently remove the course. Rounds using it will be kept.") },
             confirmButton = {
                 TextButton(onClick = {
@@ -198,7 +199,7 @@ fun CourseListScreen(
                     val course = courseWithHoles.course
                     val par = courseWithHoles.holes.sumOf { it.par }
                     ListItem(
-                        headlineContent = { Text(course.name, fontWeight = FontWeight.Bold) },
+                        headlineContent = { Text(course.displayName, fontWeight = FontWeight.Bold) },
                         supportingContent = { Text("${course.holeCount} holes · Par $par") },
                         trailingContent = {
                             Icon(Icons.Default.Share, contentDescription = null, tint = ContentWhite)
@@ -236,11 +237,12 @@ private suspend fun shareCourse(context: Context, courseWithHoles: CourseWithHol
                     distanceFeet = hole.distanceFeet,
                     notes = hole.notes
                 )
-            }
+            },
+        teeName = courseWithHoles.course.teeName
     )
 
     // Strip filesystem-unsafe characters from the course name to avoid path traversal / IOException.
-    val safeName = courseWithHoles.course.name.replace(Regex("""[/\\:*?"<>|]"""), "_")
+    val safeName = courseWithHoles.course.displayName.replace(Regex("""[/\\:*?"<>|]"""), "_")
 
     val uri = withContext(Dispatchers.IO) {
         val json = Json.encodeToString(SgCourse.serializer(), sgCourse)
@@ -253,7 +255,7 @@ private suspend fun shareCourse(context: Context, courseWithHoles: CourseWithHol
     val intent = Intent(Intent.ACTION_SEND).apply {
         type = "application/octet-stream"
         putExtra(Intent.EXTRA_STREAM, uri)
-        putExtra(Intent.EXTRA_SUBJECT, "${courseWithHoles.course.name} — Scorigami Course")
+        putExtra(Intent.EXTRA_SUBJECT, "${courseWithHoles.course.displayName} — Scorigami Course")
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
     context.startActivity(Intent.createChooser(intent, "Share course"))

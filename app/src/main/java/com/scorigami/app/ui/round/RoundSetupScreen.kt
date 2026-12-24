@@ -41,6 +41,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.scorigami.app.viewmodel.CourseViewModel
 import com.scorigami.app.viewmodel.RoundViewModel
+import com.scorigami.shared.db.dao.CourseWithHoles
 import com.scorigami.shared.db.entity.HoleEntity
 import com.scorigami.shared.db.entity.PlayerEntity
 import kotlinx.coroutines.delay
@@ -57,27 +58,33 @@ fun RoundSetupScreen(
     val courses by courseViewModel.courses.collectAsStateWithLifecycle()
     val allPlayers by roundViewModel.allPlayers.collectAsStateWithLifecycle()
     val lastPlayedCourseId by roundViewModel.lastPlayedCourseId.collectAsStateWithLifecycle()
-    var selectedCourseId by remember { mutableStateOf<Long?>(null) }
+    // Selected course *name*: a course with several tee sets (e.g. Los Colomos White/Red)
+    // is one entry here; the specific tee course row is chosen at Start Round
+    var selectedCourseName by remember { mutableStateOf<String?>(null) }
+    var teeCourse by remember { mutableStateOf<CourseWithHoles?>(null) }
     var playerNameInput by remember { mutableStateOf("") }
     val players = remember { mutableStateListOf<String>() }
     var showCoursePicker by remember { mutableStateOf(false) }
     var showGolferPicker by remember { mutableStateOf(false) }
     var showStartHolePicker by remember { mutableStateOf(false) }
+    var showTeePicker by remember { mutableStateOf(false) }
     var isShuffling by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
-    // Last played course first, remainder alphabetical
-    val sortedCourses = remember(courses, lastPlayedCourseId) {
-        val last = courses.find { it.course.id == lastPlayedCourseId }
-        val rest = courses.filter { it.course.id != lastPlayedCourseId }.sortedBy { it.course.name }
+    // One group per course name (its tee sets, oldest first so White precedes Red).
+    // Last played course first, remainder alphabetical.
+    val courseGroups = remember(courses, lastPlayedCourseId) {
+        val groups = courses.groupBy { it.course.name }.values.map { tees -> tees.sortedBy { it.course.id } }
+        val last = groups.find { tees -> tees.any { it.course.id == lastPlayedCourseId } }
+        val rest = groups.filter { it !== last }.sortedBy { it.first().course.name }
         if (last != null) listOf(last) + rest else rest
     }
 
-    val selectedCourse = sortedCourses.find { it.course.id == selectedCourseId }
+    val selectedGroup = courseGroups.find { it.first().course.name == selectedCourseName }
 
-    LaunchedEffect(sortedCourses) {
-        if (selectedCourseId == null && sortedCourses.isNotEmpty()) {
-            selectedCourseId = sortedCourses.first().course.id
+    LaunchedEffect(courseGroups) {
+        if (selectedGroup == null && courseGroups.isNotEmpty()) {
+            selectedCourseName = courseGroups.first().first().course.name
         }
     }
 
@@ -140,7 +147,7 @@ fun RoundSetupScreen(
                     .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp)
             ) {
                 // Gradient pill matching HomeScreen's HomeActionButton style
-                val startEnabled = selectedCourseId != null && players.isNotEmpty()
+                val startEnabled = selectedGroup != null && players.isNotEmpty()
                 val startGradient = if (startEnabled) {
                     Brush.horizontalGradient(listOf(NewRoundGradientStart, NewRoundGradientEnd))
                 } else {
@@ -148,7 +155,18 @@ fun RoundSetupScreen(
                 }
                 Button(
                     // Ask which hole the group tees off on before creating the round
-                    onClick = { showStartHolePicker = true },
+                    // Several tee sets → ask which tees first; then the starting hole
+                    onClick = {
+                        val group = selectedGroup
+                        if (group != null) {
+                            if (group.size > 1) {
+                                showTeePicker = true
+                            } else {
+                                teeCourse = group.first()
+                                showStartHolePicker = true
+                            }
+                        }
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(56.dp)
@@ -183,7 +201,7 @@ fun RoundSetupScreen(
                 // intercepts the tap (a readOnly OutlinedTextField consumes clicks itself)
                 Box(modifier = Modifier.fillMaxWidth()) {
                     OutlinedTextField(
-                        value = selectedCourse?.let { "${it.course.name} (Par ${it.holes.sumOf { h -> h.par }})" } ?: "Choose a course",
+                        value = selectedGroup?.let { courseGroupLabel(it) } ?: "Choose a course",
                         onValueChange = {},
                         readOnly = true,
                         trailingIcon = {
@@ -338,7 +356,22 @@ fun RoundSetupScreen(
         }
     }
 
-    val pickerCourse = selectedCourse
+    val group = selectedGroup
+    if (showTeePicker && group != null) {
+        TeeSetSheet(
+            tees = group,
+            highlightedId = group.find { it.course.id == lastPlayedCourseId }?.course?.id
+                ?: group.first().course.id,
+            onTeeSelected = { tee ->
+                showTeePicker = false
+                teeCourse = tee
+                showStartHolePicker = true
+            },
+            onDismiss = { showTeePicker = false }
+        )
+    }
+
+    val pickerCourse = teeCourse
     if (showStartHolePicker && pickerCourse != null) {
         StartHoleSheet(
             holes = pickerCourse.holes.sortedBy { it.number },
@@ -384,18 +417,28 @@ fun RoundSetupScreen(
                     color = ContentWhite,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                 )
-                sortedCourses.forEach { cwh ->
-                    val isSelected = cwh.course.id == selectedCourseId
+                courseGroups.forEach { tees ->
+                    val first = tees.first()
+                    val isSelected = first.course.name == selectedCourseName
                     ListItem(
-                        headlineContent = { Text(cwh.course.name, fontWeight = FontWeight.SemiBold) },
-                        supportingContent = { Text("${cwh.course.holeCount} holes · Par ${cwh.holes.sumOf { it.par }}") },
+                        headlineContent = { Text(first.course.name, fontWeight = FontWeight.SemiBold) },
+                        supportingContent = {
+                            Text(
+                                if (tees.size > 1) {
+                                    "${first.course.holeCount} holes · " +
+                                        tees.joinToString(" / ") { it.course.teeName ?: "Standard" } + " tees"
+                                } else {
+                                    "${first.course.holeCount} holes · Par ${first.holes.sumOf { it.par }}"
+                                }
+                            )
+                        },
                         trailingContent = {
                             if (isSelected) {
                                 Icon(Icons.Default.Check, contentDescription = "Selected", tint = ContentWhite)
                             }
                         },
                         modifier = Modifier.clickable {
-                            selectedCourseId = cwh.course.id
+                            selectedCourseName = first.course.name
                             showCoursePicker = false
                         },
                         colors = ListItemDefaults.colors(
@@ -633,6 +676,82 @@ private fun StartHoleSheet(
                         repeat(3 - rowHoles.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
+            }
+        }
+    }
+}
+
+/** Course dropdown text: "Los Colomos (White / Red tees)" for tee sets, else "Name (Par N)". */
+private fun courseGroupLabel(tees: List<CourseWithHoles>): String {
+    val first = tees.first()
+    return if (tees.size > 1) {
+        "${first.course.name} (" + tees.joinToString(" / ") { it.course.teeName ?: "Standard" } + " tees)"
+    } else {
+        "${first.course.name} (Par ${first.holes.sumOf { it.par }})"
+    }
+}
+
+/**
+ * "Which tees?" — shown at Start Round when the chosen course has more than one tee set.
+ * One bubble row per tee with its hole count and total par; [highlightedId] (the tee last
+ * played, else the first) is marked. Tapping a tee moves on to the starting-hole sheet.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TeeSetSheet(
+    tees: List<CourseWithHoles>,
+    highlightedId: Long,
+    onTeeSelected: (CourseWithHoles) -> Unit,
+    onDismiss: () -> Unit
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = ScreenBackground
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                "Choose Tees",
+                style = MaterialTheme.typography.titleLarge,
+                color = ContentWhite
+            )
+            Text(
+                "Which tees is your group playing at ${tees.first().course.name}?",
+                style = MaterialTheme.typography.bodyMedium,
+                color = ContentLightGrey,
+                modifier = Modifier.padding(bottom = 8.dp)
+            )
+            tees.forEach { tee ->
+                val isHighlighted = tee.course.id == highlightedId
+                ListItem(
+                    headlineContent = {
+                        Text("${tee.course.teeName ?: "Standard"} tees", fontWeight = FontWeight.SemiBold)
+                    },
+                    supportingContent = {
+                        Text("${tee.course.holeCount} holes · Par ${tee.holes.sumOf { it.par }}")
+                    },
+                    trailingContent = {
+                        if (isHighlighted) {
+                            Icon(Icons.Default.Check, contentDescription = "Last played", tint = ContentWhite)
+                        }
+                    },
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable(onClickLabel = "Play the ${tee.course.teeName ?: "standard"} tees") {
+                            onTeeSelected(tee)
+                        },
+                    colors = ListItemDefaults.colors(
+                        containerColor = if (isHighlighted) CardBackground else SectionCardColor,
+                        headlineColor = ContentWhite,
+                        supportingColor = ContentLightGrey,
+                        trailingIconColor = ContentWhite
+                    )
+                )
             }
         }
     }

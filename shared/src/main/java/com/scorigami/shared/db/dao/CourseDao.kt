@@ -33,9 +33,14 @@ interface CourseDao {
     @Query("SELECT COUNT(*) FROM courses")
     suspend fun getCourseCount(): Int
 
-    @Query("SELECT name FROM courses")
-    suspend fun getAllCourseNames(): List<String>
 
     @Query("SELECT * FROM courses WHERE name = :name LIMIT 1")
     suspend fun getCourseByName(name: String): CourseEntity?
+
+    /** Exact course row for a name + tee set (`IS` so a null tee matches a null tee). */
+    @Query("SELECT * FROM courses WHERE name = :name AND teeName IS :teeName LIMIT 1")
+    suspend fun getCourseByNameAndTee(name: String, teeName: String?): CourseEntity?
+
+    @Query("SELECT * FROM courses")
+    suspend fun getAllCoursesSnapshot(): List<CourseEntity>
 }

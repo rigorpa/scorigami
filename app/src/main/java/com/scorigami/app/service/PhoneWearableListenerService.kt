@@ -1,5 +1,6 @@
 package com.scorigami.app.service
 
+import com.scorigami.shared.db.entity.displayName
 import com.google.android.gms.wearable.MessageEvent
 import com.google.android.gms.wearable.WearableListenerService
 import com.scorigami.app.sync.WearSyncManager
@@ -109,7 +110,7 @@ class PhoneWearableListenerService : WearableListenerService() {
 
         val roundState = RoundStateBuilder.build(
             roundId = roundId,
-            courseName = courseWithHoles.course.name,
+            courseName = courseWithHoles.course.displayName,
             currentHole = currentHole,
             startHole = round.startHole,
             holes = courseWithHoles.holes,
