@@ -1,5 +1,6 @@
 package com.scorigami.app.service
 
+import com.scorigami.shared.sync.SyncJson
 import com.scorigami.shared.db.entity.displayName
 import com.google.android.gms.wearable.MessageEvent
 import com.google.android.gms.wearable.WearableListenerService
@@ -28,7 +29,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.Json
 
 class PhoneWearableListenerService : WearableListenerService() {
 
@@ -54,7 +54,7 @@ class PhoneWearableListenerService : WearableListenerService() {
     override fun onMessageReceived(messageEvent: MessageEvent) {
         when (messageEvent.path) {
             SyncKeys.SCORE_UPDATE_MSG -> {
-                val msg = Json.decodeFromString<ScoreUpdateMessage>(String(messageEvent.data))
+                val msg = SyncJson.decodeFromString<ScoreUpdateMessage>(String(messageEvent.data))
                 scope.launch {
                     ep.scoreDao().upsertScore(
                         ScoreEntity(
@@ -68,7 +68,7 @@ class PhoneWearableListenerService : WearableListenerService() {
                 }
             }
             SyncKeys.STAT_UPDATE_MSG -> {
-                val msg = Json.decodeFromString<StatUpdateMessage>(String(messageEvent.data))
+                val msg = SyncJson.decodeFromString<StatUpdateMessage>(String(messageEvent.data))
                 scope.launch {
                     // Mirrors RoundViewModel.setOb/setC1x: count <= 0 clears the row.
                     when (msg.stat) {
