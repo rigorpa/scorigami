@@ -25,7 +25,7 @@ import com.scorigami.shared.db.entity.*
         C1xEntity::class,
         C2Entity::class
     ],
-    version = 8,
+    version = 11,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -109,6 +109,73 @@ abstract class AppDatabase : RoomDatabase() {
                 database.execSQL(
                     "CREATE INDEX IF NOT EXISTS `index_c2_counts_roundId` ON `c2_counts` (`roundId`)"
                 )
+            }
+        }
+
+        // Start hole chosen at Round Setup; existing rounds all started on hole 1
+        val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL("ALTER TABLE rounds ADD COLUMN startHole INTEGER NOT NULL DEFAULT 1")
+            }
+        }
+
+        // One-time delivery of the newer default courses to installs whose DB already
+        // existed (fresh installs get them from DatabaseSeeder instead — migrations don't
+        // run on DB creation). A name that already exists is left untouched, and since this
+        // runs only once, a default course the user later deletes stays deleted.
+        val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                DatabaseSeeder.ALL_PAR3_COURSES.forEach { (name, holeCount) ->
+                    val exists = database.query(
+                        "SELECT 1 FROM courses WHERE name = ? LIMIT 1", arrayOf<Any?>(name)
+                    ).use { it.moveToFirst() }
+                    if (exists) return@forEach
+                    database.execSQL(
+                        "INSERT INTO courses (name, holeCount) VALUES (?, ?)",
+                        arrayOf<Any?>(name, holeCount)
+                    )
+                    val courseId = database.query("SELECT last_insert_rowid()").use {
+                        it.moveToFirst(); it.getLong(0)
+                    }
+                    for (number in 1..holeCount) {
+                        database.execSQL(
+                            "INSERT INTO holes (courseId, number, par) VALUES (?, ?, 3)",
+                            arrayOf<Any?>(courseId, number)
+                        )
+                    }
+                }
+            }
+        }
+
+        // Tee sets: each tee layout is its own course row with a teeName. The existing
+        // Los Colomos becomes the "White" tees and a "Red" tees course is added beside it.
+        val MIGRATION_10_11 = object : Migration(10, 11) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL("ALTER TABLE courses ADD COLUMN teeName TEXT")
+                val name = DatabaseSeeder.COLOMOS_NAME
+                database.execSQL(
+                    "UPDATE courses SET teeName = 'White' WHERE name = ? AND teeName IS NULL",
+                    arrayOf<Any?>(name)
+                )
+                val redExists = database.query(
+                    "SELECT 1 FROM courses WHERE name = ? AND teeName = ? LIMIT 1",
+                    arrayOf<Any?>(name, DatabaseSeeder.COLOMOS_RED_TEE)
+                ).use { it.moveToFirst() }
+                if (redExists) return
+                val pars = DatabaseSeeder.COLOMOS_RED_PARS
+                database.execSQL(
+                    "INSERT INTO courses (name, holeCount, teeName) VALUES (?, ?, ?)",
+                    arrayOf<Any?>(name, pars.size, DatabaseSeeder.COLOMOS_RED_TEE)
+                )
+                val redId = database.query("SELECT last_insert_rowid()").use {
+                    it.moveToFirst(); it.getLong(0)
+                }
+                pars.forEachIndexed { i, par ->
+                    database.execSQL(
+                        "INSERT INTO holes (courseId, number, par, notes) VALUES (?, ?, ?, ?)",
+                        arrayOf<Any?>(redId, i + 1, par, DatabaseSeeder.COLOMOS_NOTES[i])
+                    )
+                }
             }
         }
     }

@@ -18,5 +18,7 @@ data class RoundEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val courseId: Long,
     val startedAt: Long = System.currentTimeMillis(),
-    val completedAt: Long? = null
+    val completedAt: Long? = null,
+    // Hole the group teed off on (1 unless chosen otherwise at Round Setup); added in DB v9
+    val startHole: Int = 1
 )

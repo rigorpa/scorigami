@@ -1,5 +1,6 @@
 package com.scorigami.app
 
+import com.scorigami.shared.sync.SyncJson
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -22,7 +23,6 @@ import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -67,12 +67,12 @@ class MainActivity : ComponentActivity() {
                 // Both formats arrive as application/octet-stream; discriminate by shape.
                 // SgHistory has a required `rounds` array, SgCourse a required `name` —
                 // decoding the wrong type fails, so try history first, then course.
-                val history = runCatching { Json.decodeFromString<SgHistory>(json) }.getOrNull()
+                val history = runCatching { SyncJson.decodeFromString<SgHistory>(json) }.getOrNull()
                 if (history != null) {
                     withContext(Dispatchers.Main) { pendingHistoryImport.value = history }
                     return@launch
                 }
-                val course = runCatching { Json.decodeFromString<SgCourse>(json) }.getOrNull()
+                val course = runCatching { SyncJson.decodeFromString<SgCourse>(json) }.getOrNull()
                 if (course != null) {
                     withContext(Dispatchers.Main) { pendingImport.value = course }
                 } else {

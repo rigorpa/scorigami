@@ -15,8 +15,8 @@ android {
         applicationId = "com.scorigami.app"
         minSdk = 30
         targetSdk = 35
-        versionCode = 39
-        versionName = "0.6.9"
+        versionCode = 40
+        versionName = "0.7.1"
     }
 
     buildTypes {

@@ -9,7 +9,9 @@ data class RoundState(
     val currentHole: Int,
     val totalHoles: Int,
     val players: List<PlayerState>,
-    val holePars: Map<Int, Int> = emptyMap()
+    val holePars: Map<Int, Int> = emptyMap(),
+    // Hole the round started on — the watch opens a newly seen round here
+    val startHole: Int = 1
 )
 
 @Serializable

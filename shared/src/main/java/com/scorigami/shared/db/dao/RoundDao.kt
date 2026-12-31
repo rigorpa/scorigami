@@ -9,7 +9,8 @@ import kotlinx.coroutines.flow.Flow
  * One row per (completed round, player) with that player's total throws — the flat
  * projection behind the history list. Rows are ordered round-newest-first, then by tee
  * order within a round, so they can be grouped in memory into per-round summaries.
- * `courseName` is null when the round's course has been deleted.
+ * `courseName` is null when the round's course has been deleted; it includes the tee set
+ * ("Los Colomos · Red") when the course has one, matching `CourseEntity.displayName`.
  */
 data class RoundPlayerSummaryRow(
     val roundId: Long,
@@ -27,7 +28,7 @@ interface RoundDao {
     @Query("""
         SELECT r.id AS roundId,
                r.startedAt AS startedAt,
-               c.name AS courseName,
+               c.name || COALESCE(' · ' || c.teeName, '') AS courseName,
                p.name AS playerName,
                COALESCE(SUM(s.throws), 0) AS totalThrows
         FROM rounds r

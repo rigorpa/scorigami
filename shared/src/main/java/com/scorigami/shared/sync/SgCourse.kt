@@ -11,7 +11,9 @@ data class SgCourse(
     val version: Int = 1,
     val name: String,
     val holeCount: Int,
-    val holes: List<SgHole>
+    val holes: List<SgHole>,
+    /** Tee set label, null for single-layout courses (absent in files from older versions). */
+    val teeName: String? = null
 )
 
 @Serializable

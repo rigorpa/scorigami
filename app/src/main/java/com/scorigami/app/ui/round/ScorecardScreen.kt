@@ -54,7 +54,8 @@ fun ScorecardScreen(
     var showPlayersSheet by remember { mutableStateOf(false) }
     var showMissingScoresDialog by remember { mutableStateOf(false) }
     var showScorecardSheet by remember { mutableStateOf(false) }
-    var scoresVisible by remember { mutableStateOf(true) }
+    // Round scores start hidden each time the scorecard opens; the eye icon reveals them
+    var scoresVisible by remember { mutableStateOf(false) }
 
     val holeScale = remember { Animatable(1f) }
     LaunchedEffect(state.currentHole) {

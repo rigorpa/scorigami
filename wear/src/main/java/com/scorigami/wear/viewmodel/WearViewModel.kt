@@ -1,5 +1,6 @@
 package com.scorigami.wear.viewmodel
 
+import com.scorigami.shared.sync.SyncJson
 import android.content.Context
 import android.util.Log
 import androidx.lifecycle.ViewModel
@@ -50,7 +51,7 @@ class WearViewModel @Inject constructor(
             RoundStateHolder.state.collect { roundState ->
                 val incomingId = roundState?.roundId
                 if (incomingId != null && incomingId != lastKnownRoundId) {
-                    _currentHole.value = 1
+                    _currentHole.value = roundState?.startHole ?: 1
                 }
                 lastKnownRoundId = incomingId
             }
@@ -68,7 +69,7 @@ class WearViewModel @Inject constructor(
             dataItems.forEach { item ->
                 if (item.uri.path == SyncKeys.ROUND_STATE_PATH) {
                     val json = DataMapItem.fromDataItem(item).dataMap.getString("state")
-                    if (json != null) round = Json.decodeFromString<RoundState>(json)
+                    if (json != null) round = SyncJson.decodeFromString<RoundState>(json)
                 }
             }
             dataItems.release()

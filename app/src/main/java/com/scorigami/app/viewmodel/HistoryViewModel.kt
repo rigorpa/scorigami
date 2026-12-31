@@ -123,7 +123,7 @@ class HistoryViewModel @Inject constructor(
                 )
             )
             RoundDetailState(
-                courseName = courseWithHoles.course.name,
+                courseName = courseWithHoles.course.displayName,
                 date = formatOrdinalDate(round.startedAt),
                 holes = holes,
                 players = sortedPlayers,
@@ -153,6 +153,7 @@ class HistoryViewModel @Inject constructor(
             val c2s = c2Dao.getC2ForRoundSnapshot(round.id)
             SgRound(
                 courseName = course.course.name,
+                teeName = course.course.teeName,
                 startedAt = round.startedAt,
                 completedAt = round.completedAt ?: round.startedAt,
                 holes = course.holes.sortedBy { it.number }
@@ -190,9 +191,10 @@ class HistoryViewModel @Inject constructor(
                     skipped++
                     return@forEach
                 }
-                val course = courseDao.getCourseByName(r.courseName) ?: run {
+                // Match the exact tee set too, so a Red-tee round never lands on White
+                val course = courseDao.getCourseByNameAndTee(r.courseName, r.teeName) ?: run {
                     val id = courseDao.insertCourse(
-                        CourseEntity(name = r.courseName, holeCount = r.holes.size)
+                        CourseEntity(name = r.courseName, holeCount = r.holes.size, teeName = r.teeName)
                     )
                     courseDao.insertHoles(r.holes.map {
                         HoleEntity(
@@ -203,7 +205,7 @@ class HistoryViewModel @Inject constructor(
                             notes = it.notes
                         )
                     })
-                    CourseEntity(id = id, name = r.courseName, holeCount = r.holes.size)
+                    CourseEntity(id = id, name = r.courseName, holeCount = r.holes.size, teeName = r.teeName)
                 }
                 // completedAt is always non-null in the file; a null here would make the
                 // round look "active" and hijack the scorecard.

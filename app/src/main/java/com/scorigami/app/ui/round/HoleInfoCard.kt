@@ -140,7 +140,7 @@ internal fun HoleInfoCard(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 8.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         colors = CardDefaults.cardColors(containerColor = DefaultCardBackground)
     ) {
         Box {
