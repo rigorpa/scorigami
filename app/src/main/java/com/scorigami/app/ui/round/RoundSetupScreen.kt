@@ -1,5 +1,17 @@
 package com.scorigami.app.ui.round
 
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.material.icons.filled.DragHandle
+import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.zIndex
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -37,6 +49,7 @@ import com.scorigami.app.ui.theme.DisabledButtonGradientStart
 import androidx.compose.ui.unit.dp
 import com.scorigami.app.ui.theme.NewRoundGradientEnd
 import com.scorigami.app.ui.theme.NewRoundGradientStart
+import com.scorigami.app.ui.theme.NewRoundTitleColor
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.scorigami.app.viewmodel.CourseViewModel
@@ -196,7 +209,7 @@ fun RoundSetupScreen(
             item { Spacer(Modifier.height(8.dp)) }
 
             item {
-                SectionTitle("Course")
+                SectionTitle("Course", NewRoundTitleColor)
                 // Gradient bubble matching the Add Player field; a transparent overlay
                 // intercepts the tap (a readOnly OutlinedTextField consumes clicks itself)
                 Box(modifier = Modifier.fillMaxWidth()) {
@@ -224,7 +237,7 @@ fun RoundSetupScreen(
 
             // Players area — filled section card (matches the scorecard's card language)
             item {
-                SectionCard(label = "Players") {
+                SectionCard(label = "Players", titleColor = NewRoundTitleColor) {
                     if (players.isEmpty()) {
                         Text(
                             "No players yet — add below or tap a previous golfer",
@@ -265,20 +278,8 @@ fun RoundSetupScreen(
                                 }
                             }
                         }
-                        Column {
-                            players.forEachIndexed { index, name ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                                    IconButton(onClick = { players.remove(name) }) {
-                                        Icon(Icons.Default.Close, "Remove $name", tint = MaterialTheme.colorScheme.error)
-                                    }
-                                }
-                                if (index < players.lastIndex) HorizontalDivider()
-                            }
-                        }
+                        // Tee order: drag a row by its handle to reorder (disabled mid-shuffle)
+                        ReorderablePlayerList(players = players, enabled = !isShuffling)
                     }
                 }
             }
@@ -288,7 +289,7 @@ fun RoundSetupScreen(
             // golfers have accumulated
             if (allPlayers.isNotEmpty()) {
                 item {
-                    SectionTitle("Previous Golfers")
+                    SectionTitle("Previous Golfers", NewRoundTitleColor)
                     val pickedFromHistory = allPlayers.count { players.contains(it.name) }
                     Box(modifier = Modifier.fillMaxWidth()) {
                         OutlinedTextField(
@@ -323,7 +324,7 @@ fun RoundSetupScreen(
 
             // Add Player — below the previous-golfer pills
             item {
-                SectionTitle("Add Player")
+                SectionTitle("Add Player", NewRoundTitleColor)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(
                         value = playerNameInput,
@@ -752,6 +753,119 @@ private fun TeeSetSheet(
                         trailingIconColor = ContentWhite
                     )
                 )
+            }
+        }
+    }
+}
+
+/**
+ * The round's tee order. Each row shows its position, the name, a red × to remove, and a
+ * ≡ drag handle: press-and-drag the handle to move a player up or down — rows swap as the
+ * dragged row passes the halfway point of its neighbour. No library: the dragged row is
+ * offset with graphicsLayer and lifted with zIndex; the list itself is reordered live.
+ * Dragging only starts on the handle, so the screen's LazyColumn still scrolls normally.
+ * Screen readers get "Move up" / "Move down" actions instead of the drag.
+ */
+@Composable
+private fun ReorderablePlayerList(
+    players: SnapshotStateList<String>,
+    enabled: Boolean
+) {
+    val haptics = LocalHapticFeedback.current
+    var draggedName by remember { mutableStateOf<String?>(null) }
+    var dragOffset by remember { mutableFloatStateOf(0f) }
+    // Height of one row unit (row + divider); every row is the same height
+    var rowHeightPx by remember { mutableIntStateOf(0) }
+
+    fun move(from: Int, to: Int) {
+        if (from in players.indices && to in players.indices && from != to) {
+            players.add(to, players.removeAt(from))
+        }
+    }
+
+    Column {
+        players.forEachIndexed { index, name ->
+            // key(name): players are unique by name, so each row keeps its own gesture
+            // state while the list reorders underneath the drag
+            key(name) {
+                val isDragged = name == draggedName
+                Column(
+                    modifier = Modifier
+                        .onSizeChanged { if (!isDragged) rowHeightPx = it.height }
+                        .zIndex(if (isDragged) 1f else 0f)
+                        .graphicsLayer {
+                            translationY = if (isDragged) dragOffset else 0f
+                            shadowElevation = if (isDragged) 8f else 0f
+                        }
+                        .background(if (isDragged) CardBackground else Color.Transparent, RoundedCornerShape(8.dp))
+                        .semantics {
+                            customActions = listOfNotNull(
+                                if (index > 0) CustomAccessibilityAction("Move up") {
+                                    move(index, index - 1); true
+                                } else null,
+                                if (index < players.lastIndex) CustomAccessibilityAction("Move down") {
+                                    move(index, index + 1); true
+                                } else null
+                            )
+                        }
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "${index + 1}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = ContentLightGrey,
+                            modifier = Modifier.widthIn(min = 24.dp)
+                        )
+                        Text(name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                        IconButton(onClick = { players.remove(name) }) {
+                            Icon(Icons.Default.Close, "Remove $name", tint = MaterialTheme.colorScheme.error)
+                        }
+                        if (players.size > 1) {
+                            Box(
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .pointerInput(enabled) {
+                                        if (!enabled) return@pointerInput
+                                        detectDragGestures(
+                                            onDragStart = {
+                                                draggedName = name
+                                                dragOffset = 0f
+                                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            },
+                                            onDrag = { change, amount ->
+                                                change.consume()
+                                                dragOffset += amount.y
+                                                val from = players.indexOf(name)
+                                                val half = rowHeightPx / 2f
+                                                if (rowHeightPx > 0) {
+                                                    if (dragOffset > half && from < players.lastIndex) {
+                                                        move(from, from + 1)
+                                                        dragOffset -= rowHeightPx
+                                                    } else if (dragOffset < -half && from > 0) {
+                                                        move(from, from - 1)
+                                                        dragOffset += rowHeightPx
+                                                    }
+                                                }
+                                            },
+                                            onDragEnd = { draggedName = null; dragOffset = 0f },
+                                            onDragCancel = { draggedName = null; dragOffset = 0f }
+                                        )
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    Icons.Default.DragHandle,
+                                    contentDescription = "Drag to reorder $name",
+                                    tint = if (enabled) ContentLightGrey else ContentLightGrey.copy(alpha = 0.4f)
+                                )
+                            }
+                        }
+                    }
+                    if (index < players.lastIndex) HorizontalDivider()
+                }
             }
         }
     }

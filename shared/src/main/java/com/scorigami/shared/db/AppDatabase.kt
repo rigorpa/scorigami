@@ -7,6 +7,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.scorigami.shared.db.dao.C1xDao
 import com.scorigami.shared.db.dao.C2Dao
 import com.scorigami.shared.db.dao.CourseDao
+import com.scorigami.shared.db.dao.MmDao
 import com.scorigami.shared.db.dao.ObDao
 import com.scorigami.shared.db.dao.PlayerDao
 import com.scorigami.shared.db.dao.RoundDao
@@ -23,9 +24,10 @@ import com.scorigami.shared.db.entity.*
         ScoreEntity::class,
         ObEntity::class,
         C1xEntity::class,
-        C2Entity::class
+        C2Entity::class,
+        MmEntity::class
     ],
-    version = 11,
+    version = 12,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -36,6 +38,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun obDao(): ObDao
     abstract fun c1xDao(): C1xDao
     abstract fun c2Dao(): C2Dao
+    abstract fun mmDao(): MmDao
 
     companion object {
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -176,6 +179,26 @@ abstract class AppDatabase : RoomDatabase() {
                         arrayOf<Any?>(redId, i + 1, par, DatabaseSeeder.COLOMOS_NOTES[i])
                     )
                 }
+            }
+        }
+
+        // Missed mandatories: `mm_counts`, an exact mirror of `ob_counts` (DDL must match
+        // Room's generated schema for MmEntity exactly, as for MIGRATION_5_6)
+        val MIGRATION_11_12 = object : Migration(11, 12) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `mm_counts` (" +
+                        "`roundId` INTEGER NOT NULL, " +
+                        "`playerId` INTEGER NOT NULL, " +
+                        "`holeNumber` INTEGER NOT NULL, " +
+                        "`count` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`roundId`, `playerId`, `holeNumber`), " +
+                        "FOREIGN KEY(`roundId`) REFERENCES `rounds`(`id`) " +
+                        "ON UPDATE NO ACTION ON DELETE CASCADE)"
+                )
+                database.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_mm_counts_roundId` ON `mm_counts` (`roundId`)"
+                )
             }
         }
     }

@@ -18,6 +18,7 @@ fun WearScorecardScreen(
     var showHoleJump by remember { mutableStateOf(false) }
     var showTeeOrder by remember { mutableStateOf(false) }
     var showPuttStats by remember { mutableStateOf(false) }
+    var showPenalties by remember { mutableStateOf(false) }
     var showEndRoundPrompt by remember { mutableStateOf(false) }
 
     // Mirror the phone's honor-system sort: primary key is score on the previous hole,
@@ -58,6 +59,10 @@ fun WearScorecardScreen(
     var pendingOb by remember(currentPlayer.playerId, currentHole, knownOb) {
         mutableIntStateOf(knownOb)
     }
+    val knownMm = currentPlayer.mmCounts[currentHole] ?: 0
+    var pendingMm by remember(currentPlayer.playerId, currentHole, knownMm) {
+        mutableIntStateOf(knownMm)
+    }
     val knownC1x = currentPlayer.c1xCounts[currentHole] ?: 0
     var pendingC1x by remember(currentPlayer.playerId, currentHole, knownC1x) {
         mutableIntStateOf(knownC1x)
@@ -74,6 +79,7 @@ fun WearScorecardScreen(
         // Only send stats that changed vs. what the phone already knows (0 is a valid
         // send — it clears a previously synced count).
         if (pendingOb != knownOb) onStatChange(currentPlayer.playerId, "ob", pendingOb)
+        if (pendingMm != knownMm) onStatChange(currentPlayer.playerId, "mm", pendingMm)
         if (pendingC1x != knownC1x) onStatChange(currentPlayer.playerId, "c1x", pendingC1x)
         if (pendingC2 != knownC2) onStatChange(currentPlayer.playerId, "c2", pendingC2)
         if (isLastPlayer) {
@@ -110,6 +116,15 @@ fun WearScorecardScreen(
                 players = players,
                 onDismiss = { showTeeOrder = false }
             )
+        } else if (showPenalties) {
+            // PX button → step OB or MM; either returns here.
+            PenaltyStatPickerScreen(
+                obCount = pendingOb,
+                mmCount = pendingMm,
+                onObTap = { pendingOb = if (pendingOb >= 3) 0 else pendingOb + 1 },
+                onMmTap = { pendingMm = if (pendingMm >= 3) 0 else pendingMm + 1 },
+                onDismiss = { showPenalties = false }
+            )
         } else if (showPuttStats) {
             // CX button → pick C1x (step count) or C2 (toggle); either returns here.
             PuttStatPickerScreen(
@@ -127,10 +142,11 @@ fun WearScorecardScreen(
                 isLastPlayer = isLastPlayer,
                 pendingScore = pendingScore,
                 obCount = pendingOb,
+                mmCount = pendingMm,
                 c1xCount = pendingC1x,
                 c2Made = pendingC2 > 0,
                 onPendingScoreChange = { pendingScore = it },
-                onObTap = { pendingOb = if (pendingOb >= 3) 0 else pendingOb + 1 },
+                onShowPenalties = { showPenalties = true },
                 onShowPuttStats = { showPuttStats = true },
                 onCommit = ::commitAndAdvance,
                 onShowHoleJump = { showHoleJump = true },

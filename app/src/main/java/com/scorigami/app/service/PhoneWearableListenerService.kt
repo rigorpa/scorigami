@@ -1,5 +1,7 @@
 package com.scorigami.app.service
 
+import com.scorigami.shared.db.entity.MmEntity
+import com.scorigami.shared.db.dao.MmDao
 import com.scorigami.shared.sync.SyncJson
 import com.scorigami.shared.db.entity.displayName
 import com.google.android.gms.wearable.MessageEvent
@@ -42,6 +44,7 @@ class PhoneWearableListenerService : WearableListenerService() {
         fun obDao(): ObDao
         fun c1xDao(): C1xDao
         fun c2Dao(): C2Dao
+        fun mmDao(): MmDao
         fun wearSyncManager(): WearSyncManager
     }
 
@@ -70,12 +73,17 @@ class PhoneWearableListenerService : WearableListenerService() {
             SyncKeys.STAT_UPDATE_MSG -> {
                 val msg = SyncJson.decodeFromString<StatUpdateMessage>(String(messageEvent.data))
                 scope.launch {
-                    // Mirrors RoundViewModel.setOb/setC1x: count <= 0 clears the row.
+                    // Mirrors RoundViewModel.setOb/setMm/setC1x/setC2: count <= 0 clears the row.
                     when (msg.stat) {
                         "ob" -> if (msg.count <= 0) {
                             ep.obDao().deleteOb(msg.roundId, msg.playerId, msg.holeNumber)
                         } else {
                             ep.obDao().upsertOb(ObEntity(msg.roundId, msg.playerId, msg.holeNumber, msg.count))
+                        }
+                        "mm" -> if (msg.count <= 0) {
+                            ep.mmDao().deleteMm(msg.roundId, msg.playerId, msg.holeNumber)
+                        } else {
+                            ep.mmDao().upsertMm(MmEntity(msg.roundId, msg.playerId, msg.holeNumber, msg.count))
                         }
                         "c1x" -> if (msg.count <= 0) {
                             ep.c1xDao().deleteC1x(msg.roundId, msg.playerId, msg.holeNumber)
@@ -107,6 +115,8 @@ class PhoneWearableListenerService : WearableListenerService() {
 
         val c2Map = ep.c2Dao().getC2ForRoundSnapshot(roundId)
             .associate { Pair(it.playerId, it.holeNumber) to it.count }
+        val mmMap = ep.mmDao().getMmForRoundSnapshot(roundId)
+            .associate { Pair(it.playerId, it.holeNumber) to it.count }
 
         val roundState = RoundStateBuilder.build(
             roundId = roundId,
@@ -118,7 +128,8 @@ class PhoneWearableListenerService : WearableListenerService() {
             scores = scoreMap,
             obCounts = obMap,
             c1xCounts = c1xMap,
-            c2Counts = c2Map
+            c2Counts = c2Map,
+            mmCounts = mmMap
         )
         ep.wearSyncManager().pushRoundState(roundState)
     }

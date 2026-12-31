@@ -101,7 +101,8 @@ fun RoundReviewScreen(
                     scores = state.scores,
                     obCounts = state.obCounts,
                     c1xCounts = state.c1xCounts,
-                    c2Counts = state.c2Counts
+                    c2Counts = state.c2Counts,
+                    mmCounts = state.mmCounts
                 )
             }
 
@@ -146,7 +147,8 @@ private fun PlayerReviewCard(
     scores: Map<Pair<Long, Int>, Int>,
     obCounts: Map<Pair<Long, Int>, Int>,
     c1xCounts: Map<Pair<Long, Int>, Int>,
-    c2Counts: Map<Pair<Long, Int>, Int>
+    c2Counts: Map<Pair<Long, Int>, Int>,
+    mmCounts: Map<Pair<Long, Int>, Int> = emptyMap()
 ) {
     val totalThrows = scores.entries.filter { it.key.first == player.id }.sumOf { it.value }
     val parSoFar = holes.filter { scores[Pair(player.id, it.number)] != null }.sumOf { it.par }
@@ -154,6 +156,7 @@ private fun PlayerReviewCard(
     val totalOb = obCounts.entries.filter { it.key.first == player.id }.sumOf { it.value }
     val totalC1x = c1xCounts.entries.filter { it.key.first == player.id }.sumOf { it.value }
     val totalC2 = c2Counts.entries.filter { it.key.first == player.id }.sumOf { it.value }
+    val totalMm = mmCounts.entries.filter { it.key.first == player.id }.sumOf { it.value }
 
     val c1Pct = c1MakePercent(player.id, holes, scores, c1xCounts, c2Counts)
 
@@ -203,14 +206,15 @@ private fun PlayerReviewCard(
                         StatUnderlines(
                             hasOb = (obCounts[Pair(player.id, hole.number)] ?: 0) > 0,
                             hasC1x = (c1xCounts[Pair(player.id, hole.number)] ?: 0) > 0,
-                            hasC2 = (c2Counts[Pair(player.id, hole.number)] ?: 0) > 0
+                            hasC2 = (c2Counts[Pair(player.id, hole.number)] ?: 0) > 0,
+                            hasMm = (mmCounts[Pair(player.id, hole.number)] ?: 0) > 0
                         )
                     }
                 }
             }
             Spacer(Modifier.height(4.dp))
         }
-        StatSummaryRow(totalOb, totalC1x, totalC2, c1Pct)
+        StatSummaryRow(totalOb, totalC1x, totalC2, c1Pct, totalMm = totalMm)
         Spacer(Modifier.height(8.dp))
     }
 }

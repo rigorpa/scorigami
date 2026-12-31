@@ -74,8 +74,9 @@ internal fun PuttStatPickerScreen(
     }
 }
 
+/** One stat row in a picker (also used by [PenaltyStatPickerScreen]). */
 @Composable
-private fun PuttStatChip(
+internal fun PuttStatChip(
     label: String,
     detail: String,
     active: Boolean,

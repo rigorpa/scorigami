@@ -23,14 +23,17 @@ import com.scorigami.app.ui.theme.DefaultCardBackground
 /** Static dark fill shared by the setup-screen section cards and fields (top bar stays blue). */
 internal val SectionCardColor = DefaultCardBackground
 
-/** Bold white section title shown above a bubble (SectionCard or a field). */
+/**
+ * Bold section title shown above a bubble (SectionCard or a field). White by default;
+ * Round Setup passes its header-derived [color].
+ */
 @Composable
-internal fun SectionTitle(label: String) {
+internal fun SectionTitle(label: String, color: Color = ContentWhite) {
     Text(
         text = label,
         style = MaterialTheme.typography.titleSmall,
         fontWeight = FontWeight.Bold,
-        color = ContentWhite,
+        color = color,
         modifier = Modifier.padding(start = 4.dp, bottom = 6.dp)
     )
 }
@@ -42,10 +45,11 @@ internal fun SectionTitle(label: String) {
 @Composable
 internal fun SectionCard(
     label: String,
+    titleColor: Color = ContentWhite,
     content: @Composable ColumnScope.() -> Unit
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
-        SectionTitle(label)
+        SectionTitle(label, titleColor)
         Column(
             modifier = Modifier
                 .fillMaxWidth()

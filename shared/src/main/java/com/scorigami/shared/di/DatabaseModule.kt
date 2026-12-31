@@ -10,6 +10,7 @@ import com.scorigami.shared.db.DatabaseSeeder
 import com.scorigami.shared.db.dao.C1xDao
 import com.scorigami.shared.db.dao.C2Dao
 import com.scorigami.shared.db.dao.CourseDao
+import com.scorigami.shared.db.dao.MmDao
 import com.scorigami.shared.db.dao.ObDao
 import com.scorigami.shared.db.dao.PlayerDao
 import com.scorigami.shared.db.dao.RoundDao
@@ -48,7 +49,8 @@ object DatabaseModule {
                 AppDatabase.MIGRATION_7_8,
                 AppDatabase.MIGRATION_8_9,
                 AppDatabase.MIGRATION_9_10,
-                AppDatabase.MIGRATION_10_11
+                AppDatabase.MIGRATION_10_11,
+                AppDatabase.MIGRATION_11_12
             )
             .addCallback(object : RoomDatabase.Callback() {
                 // Seed the pre-loaded courses exactly once, when the DB file is first created.
@@ -84,4 +86,5 @@ object DatabaseModule {
     @Provides fun provideObDao(db: AppDatabase): ObDao = db.obDao()
     @Provides fun provideC1xDao(db: AppDatabase): C1xDao = db.c1xDao()
     @Provides fun provideC2Dao(db: AppDatabase): C2Dao = db.c2Dao()
+    @Provides fun provideMmDao(db: AppDatabase): MmDao = db.mmDao()
 }

@@ -31,3 +31,4 @@ val C1xActiveColor = Color(0xFFFF9800)
 
 // C2 (made circle-2 putt) marker once set — green (matches phone)
 val C2ActiveColor = ScoreUnderParColor
+val MmActiveColor = Color(0xFFBA68C8)   // purple — missed mandatory, distinct from OB red (matches phone)

@@ -61,6 +61,7 @@ val StatUnsetColor = Outline
 val StatActiveColor = Color(0xFFEF5350)      // OB — matches the theme error red
 val C1xActiveColor = Color(0xFFFF9800)       // C1x — orange, distinct from OB red
 val C2ActiveColor = ScoreUnderParColor      // C2 (made circle-2 putt) — green
+val MmActiveColor = Color(0xFFBA68C8)        // MM (missed mandatory) — purple, distinct from OB red
 // at par and unscored use ContentWhite; over par uses MaterialTheme.colorScheme.error
 
 // −/+ score buttons on the player card — brightest fill so the controls pop
@@ -83,6 +84,10 @@ val HistoryGradientEnd      = Color(0xFFCC6B0A)   // warm amber
 
 val ResumeGradientStart     = Color(0xFF4527A0)   // deep violet
 val ResumeGradientEnd       = Color(0xFF7E57C2)   // soft lavender
+
+// Section-title text on Round Setup — the New Round header's navy hue, lightened for text
+// (the header's own #1C2E42 is ~1.3:1 on SurfaceDim, unreadable)
+val NewRoundTitleColor = Color(0xFF8FB0D3)   // light steel blue
 
 // Disabled home-screen button gradient — muted warm neutrals from the palette
 val DisabledButtonGradientStart = SurfaceContainerHigh

@@ -1,5 +1,6 @@
 package com.scorigami.app.viewmodel
 
+import com.scorigami.shared.db.dao.MmDao
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.scorigami.shared.db.dao.C1xDao
@@ -30,6 +31,7 @@ data class RoundUiState(
     val obCounts: Map<Pair<Long, Int>, Int> = emptyMap(),
     val c1xCounts: Map<Pair<Long, Int>, Int> = emptyMap(),
     val c2Counts: Map<Pair<Long, Int>, Int> = emptyMap(),
+    val mmCounts: Map<Pair<Long, Int>, Int> = emptyMap(),
     val currentHole: Int = 1,
     val startHole: Int = 1,
     val isActive: Boolean = false
@@ -44,6 +46,7 @@ class RoundViewModel @Inject constructor(
     private val obDao: ObDao,
     private val c1xDao: C1xDao,
     private val c2Dao: C2Dao,
+    private val mmDao: MmDao,
     private val wearSyncManager: WearSyncManager
 ) : ViewModel() {
 
@@ -66,7 +69,8 @@ class RoundViewModel @Inject constructor(
         val scores: List<ScoreEntity>,
         val obCounts: List<ObEntity>,
         val c1xCounts: List<C1xEntity>,
-        val c2Counts: List<C2Entity>
+        val c2Counts: List<C2Entity>,
+        val mmCounts: List<MmEntity>
     )
 
     init {
@@ -79,10 +83,11 @@ class RoundViewModel @Inject constructor(
                         combine(
                             scoreDao.getScoresForRound(round.id),
                             playerDao.getPlayersForRoundFlow(round.id),
-                            obDao.getObForRound(round.id),
+                            // OB + MM paired into one flow: combine() takes at most 5 typed flows
+                            combine(obDao.getObForRound(round.id), mmDao.getMmForRound(round.id), ::Pair),
                             c1xDao.getC1xForRound(round.id),
                             c2Dao.getC2ForRound(round.id)
-                        ) { scores, players, obCounts, c1xCounts, c2Counts ->
+                        ) { scores, players, (obCounts, mmCounts), c1xCounts, c2Counts ->
                             val course = courseDao.getCourseWithHoles(round.courseId)
                                 ?: return@combine null
                             RoundData(
@@ -92,7 +97,8 @@ class RoundViewModel @Inject constructor(
                                 scores = scores,
                                 obCounts = obCounts,
                                 c1xCounts = c1xCounts,
-                                c2Counts = c2Counts
+                                c2Counts = c2Counts,
+                                mmCounts = mmCounts
                             )
                         }
                     }
@@ -125,6 +131,7 @@ class RoundViewModel @Inject constructor(
                             obCounts = data.obCounts.associate { Pair(it.playerId, it.holeNumber) to it.count },
                             c1xCounts = data.c1xCounts.associate { Pair(it.playerId, it.holeNumber) to it.count },
                             c2Counts = data.c2Counts.associate { Pair(it.playerId, it.holeNumber) to it.count },
+                            mmCounts = data.mmCounts.associate { Pair(it.playerId, it.holeNumber) to it.count },
                             isActive = true
                         )
                     }
@@ -175,6 +182,19 @@ class RoundViewModel @Inject constructor(
                 obDao.deleteOb(roundId, playerId, holeNumber)
             } else {
                 obDao.upsertOb(ObEntity(roundId = roundId, playerId = playerId, holeNumber = holeNumber, count = count))
+            }
+        }
+    }
+
+    /** Sets a player's missed-mandatory count for a hole (mirrors [setOb]); count <= 0 clears the row. */
+    fun setMm(playerId: Long, holeNumber: Int, count: Int) {
+        val roundId = _uiState.value.roundId
+        if (roundId == -1L) return
+        viewModelScope.launch(Dispatchers.IO) {
+            if (count <= 0) {
+                mmDao.deleteMm(roundId, playerId, holeNumber)
+            } else {
+                mmDao.upsertMm(MmEntity(roundId = roundId, playerId = playerId, holeNumber = holeNumber, count = count))
             }
         }
     }
@@ -262,6 +282,7 @@ class RoundViewModel @Inject constructor(
             obDao.deleteObForPlayer(roundId, playerId)
             c1xDao.deleteC1xForPlayer(roundId, playerId)
             c2Dao.deleteC2ForPlayer(roundId, playerId)
+            mmDao.deleteMmForPlayer(roundId, playerId)
             roundDao.removeRoundPlayer(roundId, playerId)
         }
     }
@@ -312,7 +333,8 @@ class RoundViewModel @Inject constructor(
             scores = state.scores,
             obCounts = state.obCounts,
             c1xCounts = state.c1xCounts,
-            c2Counts = state.c2Counts
+            c2Counts = state.c2Counts,
+            mmCounts = state.mmCounts
         )
         wearSyncManager.pushRoundState(roundState)
     }

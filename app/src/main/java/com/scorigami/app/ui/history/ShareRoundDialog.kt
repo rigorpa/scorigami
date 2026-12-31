@@ -222,7 +222,8 @@ internal fun ShareScorecardCard(
                     scores = detail.scores,
                     obCounts = detail.obCounts,
                     c1xCounts = detail.c1xCounts,
-                    c2Counts = detail.c2Counts
+                    c2Counts = detail.c2Counts,
+                    mmCounts = detail.mmCounts
                 )
                 Spacer(Modifier.height(8.dp))
             }
@@ -245,7 +246,8 @@ private fun SharePlayerBlock(
     scores: Map<Pair<Long, Int>, Int>,
     obCounts: Map<Pair<Long, Int>, Int>,
     c1xCounts: Map<Pair<Long, Int>, Int>,
-    c2Counts: Map<Pair<Long, Int>, Int>
+    c2Counts: Map<Pair<Long, Int>, Int>,
+    mmCounts: Map<Pair<Long, Int>, Int> = emptyMap()
 ) {
     val totalThrows = scores.entries.filter { it.key.first == player.id }.sumOf { it.value }
     val totalPar = holes.filter { scores[Pair(player.id, it.number)] != null }.sumOf { it.par }
@@ -253,6 +255,7 @@ private fun SharePlayerBlock(
     val totalOb = obCounts.entries.filter { it.key.first == player.id }.sumOf { it.value }
     val totalC1x = c1xCounts.entries.filter { it.key.first == player.id }.sumOf { it.value }
     val totalC2 = c2Counts.entries.filter { it.key.first == player.id }.sumOf { it.value }
+    val totalMm = mmCounts.entries.filter { it.key.first == player.id }.sumOf { it.value }
 
     Column(
         modifier = Modifier
@@ -305,7 +308,8 @@ private fun SharePlayerBlock(
                         StatUnderlines(
                             hasOb = (obCounts[Pair(player.id, hole.number)] ?: 0) > 0,
                             hasC1x = (c1xCounts[Pair(player.id, hole.number)] ?: 0) > 0,
-                                    hasC2 = (c2Counts[Pair(player.id, hole.number)] ?: 0) > 0
+                                    hasC2 = (c2Counts[Pair(player.id, hole.number)] ?: 0) > 0,
+                                    hasMm = (mmCounts[Pair(player.id, hole.number)] ?: 0) > 0
                         )
                     }
                 }
@@ -319,7 +323,8 @@ private fun SharePlayerBlock(
         StatSummaryRow(
             totalOb, totalC1x, totalC2,
             c1MakePercent(player.id, holes, scores, c1xCounts, c2Counts),
-            style = MaterialTheme.typography.labelSmall
+            style = MaterialTheme.typography.labelSmall,
+            totalMm = totalMm
         )
     }
 }

@@ -109,7 +109,8 @@ fun RoundDetailScreen(
                     scores = detail.scores,
                     obCounts = detail.obCounts,
                     c1xCounts = detail.c1xCounts,
-                    c2Counts = detail.c2Counts
+                    c2Counts = detail.c2Counts,
+                    mmCounts = detail.mmCounts
                 )
             }
             item { Spacer(Modifier.height(8.dp)) }
@@ -131,7 +132,8 @@ private fun DetailPlayerCard(
     scores: Map<Pair<Long, Int>, Int>,
     obCounts: Map<Pair<Long, Int>, Int>,
     c1xCounts: Map<Pair<Long, Int>, Int>,
-    c2Counts: Map<Pair<Long, Int>, Int>
+    c2Counts: Map<Pair<Long, Int>, Int>,
+    mmCounts: Map<Pair<Long, Int>, Int> = emptyMap()
 ) {
     val totalThrows = scores.entries.filter { it.key.first == player.id }.sumOf { it.value }
     val totalPar = holes.filter { scores[Pair(player.id, it.number)] != null }.sumOf { it.par }
@@ -139,6 +141,7 @@ private fun DetailPlayerCard(
     val totalOb = obCounts.entries.filter { it.key.first == player.id }.sumOf { it.value }
     val totalC1x = c1xCounts.entries.filter { it.key.first == player.id }.sumOf { it.value }
     val totalC2 = c2Counts.entries.filter { it.key.first == player.id }.sumOf { it.value }
+    val totalMm = mmCounts.entries.filter { it.key.first == player.id }.sumOf { it.value }
 
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(12.dp)) {
@@ -183,14 +186,15 @@ private fun DetailPlayerCard(
                             StatUnderlines(
                                 hasOb = (obCounts[Pair(player.id, hole.number)] ?: 0) > 0,
                                 hasC1x = (c1xCounts[Pair(player.id, hole.number)] ?: 0) > 0,
-                                    hasC2 = (c2Counts[Pair(player.id, hole.number)] ?: 0) > 0
+                                    hasC2 = (c2Counts[Pair(player.id, hole.number)] ?: 0) > 0,
+                                    hasMm = (mmCounts[Pair(player.id, hole.number)] ?: 0) > 0
                             )
                         }
                     }
                 }
                 Spacer(Modifier.height(4.dp))
             }
-            StatSummaryRow(totalOb, totalC1x, totalC2, c1MakePercent(player.id, holes, scores, c1xCounts, c2Counts))
+            StatSummaryRow(totalOb, totalC1x, totalC2, c1MakePercent(player.id, holes, scores, c1xCounts, c2Counts), totalMm = totalMm)
         }
     }
 }

@@ -25,7 +25,9 @@ data class PlayerState(
     val obCounts: Map<Int, Int> = emptyMap(),
     val c1xCounts: Map<Int, Int> = emptyMap(),
     // Made circle-2 putts (hole number → 1); a toggle, so rows exist only when made
-    val c2Counts: Map<Int, Int> = emptyMap()
+    val c2Counts: Map<Int, Int> = emptyMap(),
+    // Missed mandatories (hole number → count), cycled like OB
+    val mmCounts: Map<Int, Int> = emptyMap()
 )
 
 @Serializable
@@ -37,7 +39,7 @@ data class ScoreUpdateMessage(
     val viewingHole: Int
 )
 
-/** Watch→phone update for a per-hole stat counter. [stat] is "ob", "c1x" or "c2". */
+/** Watch→phone update for a per-hole stat counter. [stat] is "ob", "c1x", "c2" or "mm". */
 @Serializable
 data class StatUpdateMessage(
     val roundId: Long,

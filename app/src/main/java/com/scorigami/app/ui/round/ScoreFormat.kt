@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import com.scorigami.app.ui.theme.C1xActiveColor
 import com.scorigami.app.ui.theme.C2ActiveColor
 import com.scorigami.app.ui.theme.ContentLightGrey
+import com.scorigami.app.ui.theme.MmActiveColor
 import com.scorigami.app.ui.theme.ScoreUnderParColor
 import com.scorigami.app.ui.theme.StatActiveColor
 
@@ -44,59 +45,55 @@ internal fun vsParColor(vsPar: Int): Color = when {
 }
 
 /**
- * Per-hole OB / C1x indicator under a hole's throw count in the scorecard grids:
- * a short red bar when any OB was entered on the hole, an orange bar for C1x, a green bar for a made C2.
- * One bar per stat regardless of count. Renders nothing when neither is set.
+ * Per-hole stat indicator under a hole's throw count in the scorecard grids: a short bar per
+ * stat set on the hole — red OB, purple MM, orange C1x, green made C2. One bar per stat
+ * regardless of count. Renders nothing when none is set.
  */
 @Composable
-internal fun StatUnderlines(hasOb: Boolean, hasC1x: Boolean, hasC2: Boolean = false) {
-    if (!hasOb && !hasC1x && !hasC2) return
+internal fun StatUnderlines(hasOb: Boolean, hasC1x: Boolean, hasC2: Boolean = false, hasMm: Boolean = false) {
+    if (!hasOb && !hasMm && !hasC1x && !hasC2) return
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp),
         modifier = Modifier.padding(top = 2.dp)
     ) {
-        if (hasOb) {
-            Box(Modifier.size(width = 14.dp, height = 2.dp).background(StatActiveColor, RoundedCornerShape(1.dp)))
-        }
-        if (hasC1x) {
-            Box(Modifier.size(width = 14.dp, height = 2.dp).background(C1xActiveColor, RoundedCornerShape(1.dp)))
-        }
-        if (hasC2) {
-            Box(Modifier.size(width = 14.dp, height = 2.dp).background(C2ActiveColor, RoundedCornerShape(1.dp)))
-        }
+        if (hasOb) StatBar(StatActiveColor)
+        if (hasMm) StatBar(MmActiveColor)
+        if (hasC1x) StatBar(C1xActiveColor)
+        if (hasC2) StatBar(C2ActiveColor)
     }
 }
 
+@Composable
+private fun StatBar(color: Color) {
+    Box(Modifier.size(width = 14.dp, height = 2.dp).background(color, RoundedCornerShape(1.dp)))
+}
+
 /**
- * Round-total OB / C1x line ("N OB  ·  M C1x") shown under a player's scorecard block
- * in Review, Full-scorecard sheet, and History detail. Each part only when > 0;
- * renders nothing when both are 0. OB red / C1x orange, matching the entry counters.
+ * Round-total stat line ("N OB  ·  N MM  ·  N C1x  ·  N C2") shown under a player's scorecard
+ * block in Review, Full-scorecard sheet, History detail and the share card. Each part only
+ * when > 0; renders nothing when all are 0. Colors match the entry counters.
  */
 @Composable
 internal fun StatTotalsLine(
     totalOb: Int,
     totalC1x: Int,
     totalC2: Int = 0,
+    totalMm: Int = 0,
     style: TextStyle = MaterialTheme.typography.bodyMedium
 ) {
-    if (totalOb <= 0 && totalC1x <= 0 && totalC2 <= 0) return
+    val parts = listOf(
+        Triple(totalOb, "OB", StatActiveColor),
+        Triple(totalMm, "MM", MmActiveColor),
+        Triple(totalC1x, "C1x", C1xActiveColor),
+        Triple(totalC2, "C2", C2ActiveColor)
+    ).filter { it.first > 0 }
+    if (parts.isEmpty()) return
     Text(
         text = buildAnnotatedString {
-            if (totalOb > 0) {
-                withStyle(SpanStyle(color = StatActiveColor)) { append("$totalOb OB") }
-            }
-            if (totalOb > 0 && totalC1x > 0) {
-                withStyle(SpanStyle(color = ContentLightGrey)) { append("  ·  ") }
-            }
-            if (totalC1x > 0) {
-                withStyle(SpanStyle(color = C1xActiveColor)) { append("$totalC1x C1x") }
-            }
-            if ((totalOb > 0 || totalC1x > 0) && totalC2 > 0) {
-                withStyle(SpanStyle(color = ContentLightGrey)) { append("  ·  ") }
-            }
-            if (totalC2 > 0) {
-                withStyle(SpanStyle(color = C2ActiveColor)) { append("$totalC2 C2") }
+            parts.forEachIndexed { i, (total, label, color) ->
+                if (i > 0) withStyle(SpanStyle(color = ContentLightGrey)) { append("  ·  ") }
+                withStyle(SpanStyle(color = color)) { append("$total $label") }
             }
         },
         style = style,
@@ -124,21 +121,22 @@ internal fun c1MakePercent(
     return if (attempts > 0) Math.round((attempts - misses) * 100f / attempts) else null
 }
 
-/** OB / C1x / C2 totals on the left, "C1 NN%" make rate right-aligned on the same line. */
+/** OB / MM / C1x / C2 totals on the left, "C1 NN%" make rate right-aligned on the same line. */
 @Composable
 internal fun StatSummaryRow(
     totalOb: Int,
     totalC1x: Int,
     totalC2: Int,
     c1Pct: Int?,
-    style: TextStyle = MaterialTheme.typography.bodyMedium
+    style: TextStyle = MaterialTheme.typography.bodyMedium,
+    totalMm: Int = 0
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        StatTotalsLine(totalOb, totalC1x, totalC2, style)
+        StatTotalsLine(totalOb, totalC1x, totalC2, totalMm = totalMm, style = style)
         if (c1Pct != null) {
             Text(
                 text = "C1 $c1Pct%",

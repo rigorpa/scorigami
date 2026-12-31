@@ -22,6 +22,7 @@ import com.scorigami.wear.ui.theme.C1xActiveColor
 import com.scorigami.wear.ui.theme.C2ActiveColor
 import com.scorigami.wear.ui.theme.ContentWhite
 import com.scorigami.wear.ui.theme.HoleNumberColor
+import com.scorigami.wear.ui.theme.MmActiveColor
 import com.scorigami.wear.ui.theme.ScoreOverParColor
 import com.scorigami.wear.ui.theme.ScoreUnderParColor
 import com.scorigami.wear.ui.theme.StatUnsetColor
@@ -35,10 +36,11 @@ internal fun WearPlayerScoreEntry(
     isLastPlayer: Boolean,
     pendingScore: Int,
     obCount: Int,
+    mmCount: Int,
     c1xCount: Int,
     c2Made: Boolean,
     onPendingScoreChange: (Int) -> Unit,
-    onObTap: () -> Unit,
+    onShowPenalties: () -> Unit,
     onShowPuttStats: () -> Unit,
     onCommit: () -> Unit,
     onShowHoleJump: () -> Unit,
@@ -69,17 +71,17 @@ internal fun WearPlayerScoreEntry(
                 modifier = Modifier.clickable { onShowHoleJump() }
             )
 
-            // OB counter (left) and CX putting-stat button (right) flanking the player
-            // name; CX opens the C1x / C2 picker. Name itself still taps to show tee order
+            // PX penalty button (left) and CX putting-stat button (right) flanking the player
+            // name; PX opens the OB / MM picker, CX the C1x / C2 picker. Name taps to tee order
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 WearStatButton(
-                    text = if (obCount == 0) "OB" else if (obCount >= 3) "3+ OB" else "$obCount OB",
-                    active = obCount > 0,
-                    activeColor = ScoreOverParColor,
-                    onClick = onObTap
+                    text = pxLabel(obCount, mmCount),
+                    active = obCount > 0 || mmCount > 0,
+                    activeColor = StatUnsetColor, // colors come from the AnnotatedString spans
+                    onClick = onShowPenalties
                 )
                 Text(
                     playerName,
@@ -188,6 +190,23 @@ internal fun WearPlayerScoreEntry(
             //     modifier = Modifier.fillMaxWidth(0.65f),
             //     colors = ChipDefaults.chipColors(backgroundColor = MaterialTheme.colors.error)
             // )
+        }
+    }
+}
+
+/**
+ * Label for the PX penalty button: grey "PX" while nothing is logged, otherwise the logged
+ * penalties in their own colors — "2 OB" red, "1 MM" purple, or "OB MM" when both.
+ */
+private fun pxLabel(obCount: Int, mmCount: Int): AnnotatedString = buildAnnotatedString {
+    fun count(n: Int) = if (n >= 3) "3+" else "$n"
+    when {
+        obCount == 0 && mmCount == 0 -> withStyle(SpanStyle(color = StatUnsetColor)) { append("PX") }
+        mmCount == 0 -> withStyle(SpanStyle(color = ScoreOverParColor)) { append("${count(obCount)} OB") }
+        obCount == 0 -> withStyle(SpanStyle(color = MmActiveColor)) { append("${count(mmCount)} MM") }
+        else -> {
+            withStyle(SpanStyle(color = ScoreOverParColor)) { append("OB ") }
+            withStyle(SpanStyle(color = MmActiveColor)) { append("MM") }
         }
     }
 }
